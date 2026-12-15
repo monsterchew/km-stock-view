@@ -1,0 +1,27 @@
+# 평일 장중(한국시간 09:00~16:30) 30분마다 현재가를 받아 quotes.json 에 저장한다.
+# 수동 실행: 저장소 > Actions > quotes > Run workflow
+name: quotes
+on:
+  schedule:
+    - cron: '*/30 0-7 * * 1-5'   # UTC 00:00~07:30 = 한국 09:00~16:30
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: quotes
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: 시세 받기
+        run: python fetch_quotes.py
+      - name: 저장
+        run: |
+          git config user.name "km-stock-bot"
+          git config user.email "km-stock-bot@users.noreply.github.com"
+          git add quotes.json
+          if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
+          git commit -m "quotes $(TZ=Asia/Seoul date +'%Y-%m-%d %H:%M')"
+          git pull --rebase origin main || true
+          git push origin HEAD:main
